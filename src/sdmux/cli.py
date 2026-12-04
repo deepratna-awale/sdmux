@@ -13,9 +13,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 MODEL_EXTENSIONS = (".safetensors", ".ckpt", ".pt", ".pth", ".gguf", ".sft", ".bin")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def _say(*values, **kwargs) -> None:
+    """print() with control characters (terminal escape sequences from servers or files) shown escaped."""
+    print(*(_CONTROL.sub(lambda m: repr(m.group())[1:-1], str(v)) for v in values), **kwargs)
 
 
 def _auth(args) -> dict:
@@ -29,7 +36,7 @@ def cmd_detect(args) -> int:
     if args.json:
         print(json.dumps(d.__dict__, indent=2))
     else:
-        print(f"{d.kind}  ({d.evidence}{', version ' + str(d.version) if d.version else ''})")
+        _say(f"{d.kind}  ({d.evidence}{', version ' + str(d.version) if d.version else ''})")
     return 0
 
 
@@ -42,15 +49,15 @@ def cmd_models(args) -> int:
         print(json.dumps([{"name": m.name, "title": m.title, "path": m.path, "kind": m.kind, "architecture": m.architecture,
                            "sha256": m.sha256} for m in items], indent=2))
         return 0
-    print(f"{sd.kind} at {sd.url}: {len(items)} {'LoRAs' if args.loras else 'models'}")
+    _say(f"{sd.kind} at {sd.url}: {len(items)} {'LoRAs' if args.loras else 'models'}")
     for m in items:
         extra = f"  [{m.architecture}]" if m.architecture else ""
-        print(f"  {m.name}{extra}")
+        _say(f"  {m.name}{extra}")
     if not args.loras:
-        print(f"samplers: {', '.join(sd.samplers())}")
+        _say(f"samplers: {', '.join(sd.samplers())}")
         schedulers = sd.schedulers()
         if schedulers:
-            print(f"schedulers: {', '.join(schedulers)}")
+            _say(f"schedulers: {', '.join(schedulers)}")
     return 0
 
 
@@ -59,21 +66,24 @@ def cmd_nodes(args) -> int:
 
     sd = sdmux.connect(args.url, **_auth(args))
     if not hasattr(sd, "nodes"):
-        print(f"{sd.kind} has no node graph; nodes are a ComfyUI feature.", file=sys.stderr)
+        _say(f"{sd.kind} has no node graph; nodes are a ComfyUI feature.", file=sys.stderr)
         return 2
     if args.node:
         spec = sd.node(args.node)
         if spec is None:
-            print(f"No node {args.node!r}.", file=sys.stderr)
+            _say(f"No node {args.node!r}.", file=sys.stderr)
             return 1
-        print(json.dumps(spec.raw, indent=2) if args.json else spec)
+        if args.json:
+            print(json.dumps(spec.raw, indent=2))
+        else:
+            _say(spec)
         return 0
     nodes = [n for n in sd.nodes() if not args.pack or n.pack.lower() == args.pack.lower()]
     if args.json:
         print(json.dumps([{"name": n.name, "category": n.category, "pack": n.pack} for n in nodes], indent=2))
     else:
         for n in nodes:
-            print(f"{n.name:<45} {n.pack:<28} {n.category}")
+            _say(f"{n.name:<45} {n.pack:<28} {n.category}")
     return 0
 
 
@@ -103,7 +113,7 @@ def cmd_identify(args) -> int:
             sources = tuple(x.strip() for x in args.sources.split(",")) if args.sources else None
             info = identify(path, online=args.online or bool(args.sources), sources=sources)
         except OSError as e:
-            print(f"{path}: {e}", file=sys.stderr)
+            _say(f"{path}: {e}", file=sys.stderr)
             status = 1
             continue
         results.append(info)
@@ -122,19 +132,19 @@ def _print_info(info, verbose: bool) -> None:
         fields.append(info.variant)
     if info.prediction:
         fields.append(info.prediction)
-    print(f"{info.name}: {' / '.join(fields)}")
+    _say(f"{info.name}: {' / '.join(fields)}")
     for e in info.evidence:
         if e.field in ("kind", "architecture", "family", "variant", "prediction") or verbose:
-            print(f"    {e.field:<12} {str(e.value):<14} {e.confidence:<6} {e.source}: {e.detail}")
+            _say(f"    {e.field:<12} {str(e.value):<14} {e.confidence:<6} {e.source}: {e.detail}")
     for c in info.conflicts:
-        print(f"    note: {c}")
+        _say(f"    note: {c}")
     if info.trained_on:
-        print(f"    trained on: {info.trained_on}")
+        _say(f"    trained on: {info.trained_on}")
     for link in info.links[:6]:
-        print(f"    on {link.service}: {link.url}")
+        _say(f"    on {link.service}: {link.url}")
     if info.kind in ("checkpoint", "diffusion_model"):
         p = info.profile
-        print(f"    profile: {p.dialect}, {p.width}x{p.height}, {p.steps} steps, cfg {p.cfg:g}, {p.sampler}"
+        _say(f"    profile: {p.dialect}, {p.width}x{p.height}, {p.steps} steps, cfg {p.cfg:g}, {p.sampler}"
               f"{' / ' + p.scheduler if p.scheduler else ''}, clip skip {p.clip_skip}"
               + (f", quality '{p.quality}'" if p.quality else ""))
 
@@ -148,7 +158,7 @@ def cmd_txt2img(args) -> int:
                                 "clip_skip": args.clip_skip}.items() if v is not None}
     result = sd.txt2img(args.prompt, negative=args.negative or "", **kwargs)
     result.save(args.output)
-    print(f"{args.output}  seed {result.seed}")
+    _say(f"{args.output}  seed {result.seed}")
     return 0
 
 
@@ -210,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except SdmuxError as e:
-        print(f"error ({e.code}): {e}", file=sys.stderr)
+        _say(f"error ({e.code}): {e}", file=sys.stderr)
         return 2
 
 

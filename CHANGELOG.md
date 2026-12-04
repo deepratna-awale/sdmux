@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- Images in a server's answer are decoded as image data only, never opened as a local file path.
+- Reading a `.ckpt` stops at 256 MB of pickle data, so a crafted zip cannot exhaust memory.
+- Online lookups only send well-formed sha256 hashes and Hugging Face repository names.
+- The command line shows control characters from servers, model files and lookups escaped, so they cannot drive the
+  terminal.
+- Dependency floors raised past known advisories: requests 2.33, urllib3 2.8, Pillow 13.0 (12.3 on Python 3.10, which
+  no Pillow fix supports).
+- CI and release workflows pin actions to commit SHAs, run with a read-only token and do not keep git credentials.
+
 ## [0.2.0] - 2026-11-13
 
 ### Added

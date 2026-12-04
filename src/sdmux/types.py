@@ -18,26 +18,36 @@ TXT2IMG, IMG2IMG, INPAINT = "txt2img", "img2img", "inpaint"
 
 def load_image(value) -> Image.Image:
     """A PIL image from a PIL image, raw bytes, a path, a base64 string or a data: URL."""
-    if isinstance(value, Image.Image):
-        return value
-    if isinstance(value, (bytes, bytearray)):
-        image = Image.open(io.BytesIO(value))
-        image.load()
-        return image
+    if isinstance(value, (Image.Image, bytes, bytearray)):
+        return decode_image(value)
     text = str(value)
-    if text.startswith("data:"):
-        text = text.split(",", 1)[1]
-    elif len(text) < 4096:
+    if not text.startswith("data:") and len(text) < 4096:
         try:
             with open(text, "rb") as handle:
-                return load_image(handle.read())
+                return decode_image(handle.read())
         except OSError:
             pass
     try:
-        raw = base64.b64decode(text, validate=False)
-        return load_image(raw)
-    except (ValueError, OSError) as e:
+        return decode_image(text)
+    except ValueError as e:
         raise ValueError("Not an image, a path to one, or base64 image data.") from e
+
+
+def decode_image(value) -> Image.Image:
+    """A PIL image from a PIL image, raw bytes, a base64 string or a data: URL. Never reads a file."""
+    if isinstance(value, Image.Image):
+        return value
+    try:
+        if not isinstance(value, (bytes, bytearray)):
+            text = str(value)
+            if text.startswith("data:"):
+                text = text.split(",", 1)[1]
+            value = base64.b64decode(text, validate=False)
+        image = Image.open(io.BytesIO(value))
+        image.load()
+        return image
+    except (ValueError, OSError) as e:
+        raise ValueError("Not image data.") from e
 
 
 def to_png_bytes(image: Image.Image) -> bytes:

@@ -11,7 +11,12 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Deepratna Awale" }]
 requires-python = ">=3.10"
-dependencies = ["requests>=2.25", "pillow>=9.1"]
+dependencies = [
+    "requests>=2.33",
+    "urllib3>=2.8",
+    "pillow>=13.0; python_version >= '3.11'",
+    "pillow>=12.3; python_version < '3.11'",
+]
 keywords = ["stable-diffusion", "comfyui", "automatic1111", "forge", "sdnext", "swarmui", "invokeai", "safetensors"]
 classifiers = [
     "Development Status :: 4 - Beta",
