@@ -13,7 +13,7 @@ from typing import Any
 
 from ..errors import AuthRefused, Cancelled, Rejected, SdmuxError, TimedOut, Unreachable
 from ..names import canonical_scheduler, extract_loras, find_choice, lora_tags, pick_native, sampler_id
-from ..types import IMG2IMG, INPAINT, TXT2IMG, Model, Progress, Request, Result, load_image, to_b64
+from ..types import IMG2IMG, INPAINT, TXT2IMG, Model, Progress, Request, Result, decode_image, load_image, to_b64
 from .base import Backend
 
 
@@ -217,7 +217,7 @@ class A1111(Backend):
         answer = self.http.post_json("/sdapi/v1/extra-single-image", body, timeout=self.options.job_timeout)
         if not answer.get("image"):
             raise Rejected(f"{self.label} returned no upscaled image.", backend=self.kind, details=answer)
-        result = load_image(answer["image"])
+        result = decode_image(answer["image"])
         return Result(images=[result], backend=self.kind, raw={"upscaler": name, "scale": scale})
 
     def _generate(self, request: Request) -> Result:
@@ -244,7 +244,7 @@ class A1111(Backend):
         images = []
         # Extensions may append extra images (masks, grids) beyond the batch; keep only the batch.
         for index, data in enumerate(images_b64[: max(request.batch_size, 1)]):
-            image = load_image(data)
+            image = decode_image(data)
             if index < len(infotexts):
                 image.info["parameters"] = infotexts[index]
             images.append(image)

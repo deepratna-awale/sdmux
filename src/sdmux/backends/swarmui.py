@@ -20,7 +20,7 @@ from PIL import Image
 
 from ..errors import AuthRefused, Cancelled, Rejected
 from ..names import canonical_scheduler, extract_loras, lora_tags, pick_native, sampler_id, split_option
-from ..types import IMG2IMG, INPAINT, Model, Progress, Request, Result, infotext, load_image, to_b64
+from ..types import IMG2IMG, INPAINT, Model, Progress, Request, Result, decode_image, infotext, to_b64
 from .base import Backend
 
 # SwarmUI model class ids -> sdmux architecture names.
@@ -236,7 +236,7 @@ class SwarmUI(Backend):
 
     def _image(self, ref: str) -> Image.Image:
         if ref.startswith("data:"):
-            return load_image(ref)
+            return decode_image(ref)
         response = self.http.check(self.http.request("GET", "/" + ref.lstrip("/"), timeout=120), "image download")
         image = Image.open(io.BytesIO(response.content))
         image.load()

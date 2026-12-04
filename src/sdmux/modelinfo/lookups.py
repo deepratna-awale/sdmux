@@ -23,11 +23,12 @@ Response shapes were checked with real calls on 2026-11-12.
 from __future__ import annotations
 
 import os
+import re
 import threading
 from dataclasses import dataclass, field
 
 from . import family as fam
-from .civitai import _cached_answer, _miss, _read_cache, _write_cache, civitai_lookup
+from .civitai import _cached_answer, _miss, _read_cache, _write_cache, civitai_lookup, is_sha256
 
 _lock = threading.Lock()
 SOURCES = ("civitai", "civarchive", "modelindex", "huggingface")
@@ -37,6 +38,7 @@ CIVITAI_HOSTS = ("https://civitai.com", "https://civitai.red")
 CIVARCHIVE = "https://civarchive.com/api/sha256/{sha256}"
 MODELINDEX = "https://modelindex.dev/api/v1/hash/sha256:{sha256}"
 HF_MODEL = "https://huggingface.co/api/models/{repo}"
+_HF_REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 # diffusers pipeline class (Hugging Face "diffusers:<Class>" tag) -> architecture
 DIFFUSERS_PIPELINES = {
@@ -192,7 +194,7 @@ def lookup_modelindex(sha256: str, timeout: float = 15.0) -> Lookup:
 def lookup_huggingface(repos: list[str], timeout: float = 15.0) -> Lookup:
     """Model-card facts for Hugging Face repos already known to host the file (from modelindex)."""
     facts = []
-    for repo in repos[:3]:
+    for repo in [r for r in repos if _HF_REPO.match(r) and ".." not in r][:3]:
         def fetch(repo=repo):
             status, body = _get_json(HF_MODEL.format(repo=repo), timeout)
             if status in (401, 404):
@@ -224,8 +226,10 @@ def lookup_huggingface(repos: list[str], timeout: float = 15.0) -> Lookup:
 
 def lookup_all(sha256: str, sources=DEFAULT_SOURCES, timeout: float = 15.0, civitai_key: str | None = None) -> list[Lookup]:
     """Ask each requested service in turn. Hugging Face is asked only about repos modelindex found."""
-    sha256 = sha256.lower()
+    sha256 = (sha256 or "").strip().lower()
     results: list[Lookup] = []
+    if not is_sha256(sha256):
+        return results
     if "civitai" in sources:
         results.append(lookup_civitai(sha256, timeout, civitai_key))
     if "civarchive" in sources:

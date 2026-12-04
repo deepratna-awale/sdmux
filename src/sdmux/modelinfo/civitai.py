@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 
@@ -20,6 +21,11 @@ _lock = threading.Lock()
 
 _MISSING = "_missing_at"
 NEGATIVE_TTL = 7 * 24 * 3600.0
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def is_sha256(value) -> bool:
+    return isinstance(value, str) and bool(_SHA256.match(value))
 
 
 def negative_ttl() -> float:
@@ -111,9 +117,9 @@ def civitai_lookup(sha256: str | None, api_key: str | None = None, timeout: floa
     civitai.com is asked first; civitai.red (same API and accounts, mature content) when .com answers 404.
     The record carries "_host": the site that answered.
     """
-    if not sha256:
+    sha256 = (sha256 or "").strip().lower()
+    if not is_sha256(sha256):
         return None
-    sha256 = sha256.lower()
     with _lock:
         usable, value = _cached_answer(_read_cache("civitai.json").get(sha256))
         if usable:

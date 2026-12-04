@@ -18,7 +18,7 @@ from PIL import Image
 
 from ..errors import Rejected, Unsupported
 from ..names import canonical_sampler, canonical_scheduler, extract_loras, match_choice
-from ..types import INPAINT, TXT2IMG, Model, Progress, Request, Result, infotext, load_image, to_b64
+from ..types import INPAINT, TXT2IMG, Model, Progress, Request, Result, decode_image, infotext, load_image, to_b64
 from .base import Backend
 
 #: Draw Things sampler label -> (canonical sampler, canonical scheduler or None). "Trailing" timestep spacing is
@@ -185,7 +185,7 @@ class DrawThings(Backend):
         model = body.get("model") or self.current_model()
         images = []
         for data in encoded:
-            image = load_image(data)
+            image = decode_image(data)
             image.info["parameters"] = infotext(request, seed=request.seed, size=image.size, sampler=body.get("sampler"),
                                                 model=model, version="Draw Things")
             images.append(image)

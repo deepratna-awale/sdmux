@@ -18,6 +18,7 @@ import zipfile
 from dataclasses import dataclass, field
 
 MAX_HEADER = 100 * 1024 * 1024  # safetensors headers on real files run to a few hundred KB
+MAX_PICKLE = 256 * 1024 * 1024  # a checkpoint's data.pkl runs to a few MB
 
 
 class HeaderError(ValueError):
@@ -314,7 +315,10 @@ def _ckpt_zip(path: str, size: int) -> Header:
             name = next((n for n in archive.namelist() if n.endswith("data.pkl")), None)
             if not name:
                 raise HeaderError("Zip file without a data.pkl: not a torch checkpoint.")
-            data = archive.read(name)
+            with archive.open(name) as member:
+                data = member.read(MAX_PICKLE + 1)
+            if len(data) > MAX_PICKLE:
+                raise HeaderError("Implausibly large data.pkl: not reading it.")
     except zipfile.BadZipFile as e:
         raise HeaderError(f"Damaged checkpoint zip: {e}") from e
     tensors, extra = _ckpt_tensors(_walk_pickle(data))
